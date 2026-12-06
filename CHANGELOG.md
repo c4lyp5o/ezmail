@@ -4,6 +4,12 @@ All notable changes to ezmail are recorded here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [3.0.2] - 2026-12-06
+
+### Changed
+- Dependencies updated to their latest releases, with Biome 2.6.10 as the linter.
+- Docker image and CI on Bun 1.4.5.
+
 ## [3.0.1] - 2026-11-21
 
 ### Added
