@@ -1,8 +1,9 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import * as OTPAuth from "otpauth";
 import { imap, PASSWORD } from "./helpers/fake-imap.js";
 import { app } from "../index.js";
 import { call, login } from "./helpers/http.js";
+import { applyLegacyTrustProxy } from "../services/rate-limit.service.js";
 
 // The limiters are module-global, so every test uses its own mailbox.
 let n = 0;
@@ -221,34 +222,58 @@ test("protected routes reject requests without a session", async () => {
 });
 
 describe("login throttling per client", () => {
-	const from = (ip) => ({ "x-forwarded-for": `10.0.0.9, ${ip}` });
+	// A real socket, so the peer is 127.0.0.1: a trusted (private) proxy under
+	// the default TRUSTED_PROXIES, whose appended X-Forwarded-For hop is the client.
+	let base;
+	beforeAll(() => {
+		app.listen({ port: 0, hostname: "127.0.0.1" });
+		base = `http://127.0.0.1:${app.server.port}`;
+	});
+	afterAll(() => app.stop());
+
 	const attempt = (mailbox, password, ip) =>
-		app.handle(new Request("http://localhost/api/v1/login", {
+		fetch(`${base}/api/v1/login`, {
 			method: "POST",
-			headers: { "content-type": "application/json", ...from(ip) },
+			headers: { "content-type": "application/json", "x-forwarded-for": `10.0.0.9, ${ip}` },
 			body: JSON.stringify({ mailbox, password }),
-		}));
+		});
 
 	test("one client's failures do not lock the mailbox for others", async () => {
-		process.env.TRUST_PROXY = "true";
-		try {
-			const mailbox = fresh();
-			for (let i = 0; i < 10; i++) expect((await attempt(mailbox, "nope", "203.0.113.1")).status).toBe(401);
-			expect((await attempt(mailbox, PASSWORD, "203.0.113.1")).status).toBe(429);
-			expect((await attempt(mailbox, PASSWORD, "203.0.113.2")).status).toBe(200);
-		} finally {
-			delete process.env.TRUST_PROXY;
+		const mailbox = fresh();
+		for (let i = 0; i < 10; i++) expect((await attempt(mailbox, "nope", "203.0.113.1")).status).toBe(401);
+		expect((await attempt(mailbox, PASSWORD, "203.0.113.1")).status).toBe(429);
+		expect((await attempt(mailbox, PASSWORD, "203.0.113.2")).status).toBe(200);
+	});
+
+	test("a client-sent left hop does not buy a fresh bucket", async () => {
+		const mailbox = fresh();
+		for (let i = 0; i < 10; i++) {
+			const res = await fetch(`${base}/api/v1/login`, {
+				method: "POST",
+				headers: { "content-type": "application/json", "x-forwarded-for": `198.51.100.${i}, 203.0.113.7` },
+				body: JSON.stringify({ mailbox, password: "nope" }),
+			});
+			expect(res.status).toBe(401);
 		}
+		expect((await attempt(mailbox, PASSWORD, "203.0.113.7")).status).toBe(429);
 	});
 
 	test("logins from many clients still hit a mailbox-wide ceiling", async () => {
-		process.env.TRUST_PROXY = "true";
-		try {
-			const mailbox = fresh();
-			for (let i = 0; i < 100; i++) await attempt(mailbox, "nope", `198.51.100.${i % 250}.${i}`);
-			expect((await attempt(mailbox, PASSWORD, "192.0.2.1")).status).toBe(429);
-		} finally {
-			delete process.env.TRUST_PROXY;
-		}
+		const mailbox = fresh();
+		for (let i = 0; i < 100; i++) await attempt(mailbox, "nope", `198.51.100.${i % 250}`);
+		expect((await attempt(mailbox, PASSWORD, "192.0.2.1")).status).toBe(429);
+	});
+});
+
+describe("the old TRUST_PROXY setting", () => {
+	test("maps onto TRUSTED_PROXIES", () => {
+		const on = { TRUST_PROXY: "true" };
+		expect(applyLegacyTrustProxy(on)).toContain("TRUSTED_PROXIES=private");
+		const off = { TRUST_PROXY: "false" };
+		applyLegacyTrustProxy(off);
+		expect(off.TRUSTED_PROXIES).toBe("none");
+		const both = { TRUST_PROXY: "true", TRUSTED_PROXIES: "172.18.0.0/16" };
+		expect(applyLegacyTrustProxy(both)).toBeNull();
+		expect(applyLegacyTrustProxy({})).toBeNull();
 	});
 });
