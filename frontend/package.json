@@ -2,7 +2,7 @@
 	"name": "ezmail-frontend",
 	"private": true,
 	"type": "module",
-	"version": "3.0.2",
+	"version": "3.1.0",
 	"scripts": {
 		"dev": "vite --host",
 		"build": "vite build",

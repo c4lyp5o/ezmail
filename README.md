@@ -41,7 +41,7 @@ Everything is set in `backend/.env` (see [`backend/.env.example`](backend/.env.e
 | `COOKIE_SECURE` | auto | Force the Secure cookie flag (e.g. TLS terminated at a reverse proxy). |
 | `TOTP_ENC_KEY` | generated | Key that encrypts stored mailbox passwords (sessions and TOTP). Set a stable random 64-char string in production. Changing it signs everyone out and invalidates TOTP enrolments. |
 | `JWT_SECRET` | — | Legacy fallback for `TOTP_ENC_KEY`. |
-| `TRUST_PROXY` | `false` | Set `true` behind a reverse proxy (e.g. Traefik) so login throttling is per client address from `X-Forwarded-For`; otherwise all users share the proxy's address. |
+| `TRUSTED_PROXIES` | `private` | Peers whose `X-Forwarded-For` gives the client address for login throttling: addresses, CIDR blocks or `private`, comma-separated, or `none`. A malformed value stops the start. The old `TRUST_PROXY` still works for now (`true` = `private`, `false` = `none`). |
 | `IMAP_POOL_IDLE_MS` | `30000` | How long an idle IMAP connection is kept for reuse. `0` disables reuse. |
 | `SAVE_SENT` | `true` | Append sent mail to the Sent folder. Set `false` if your server already does (e.g. Gmail). |
 | `SIEVE_HOST` | `IMAP_HOST` | ManageSieve server hostname. |
@@ -94,6 +94,24 @@ docker run -d -p 5000:5000 \
 
 Mount `/app/backend/data` so sessions, TOTP enrolments and settings survive restarts. Published images: `calypso666/ezmail:<version>` and `:latest`.
 
+### Run with Docker Compose
+
+1. Copy the example compose file and the settings file:
+
+   ```bash
+   cp compose.example.yml compose.yml
+   cp backend/.env.example .env
+   ```
+
+2. Fill in `.env`: at least `IMAP_HOST` and `SMTP_HOST`.
+3. Start it:
+
+   ```bash
+   docker compose up -d
+   ```
+
+You should see ezmail at http://localhost:5000.
+
 ### pm2
 
 ```bash
@@ -101,8 +119,12 @@ bun run build:client
 bun start            # pm2-runtime, NODE_ENV=production, PORT 5000
 ```
 
-### Behind a reverse proxy
+### Run behind a reverse proxy
 
+ezmail works behind any reverse proxy (Traefik, Caddy, nginx, a cloud load balancer) or none. Point the proxy at port 5000 of the container.
+
+- **Client IP**: nothing to set for a proxy on the same Docker network or LAN. ezmail reads `X-Forwarded-For` from private and loopback peers (`TRUSTED_PROXIES=private`, the default). For a proxy elsewhere, set `TRUSTED_PROXIES` to its address or subnet; `none` turns forwarding headers off.
+- **Close the port**: with a proxy in front, don't publish port 5000 to the network. Remove `ports:` or bind it to `127.0.0.1`. Otherwise someone can reach ezmail around the proxy and choose their own IP.
 - Terminate TLS at the proxy and set `COOKIE_SECURE=true` (implied by `NODE_ENV=production`).
 - `GET /api/v1/mail/events` is a long-lived server-sent events stream. Disable response buffering and allow long read timeouts for it. ezmail sends `X-Accel-Buffering: no`, which covers nginx; other proxies may need their own setting.
 - Each signed-in user with an open tab holds one extra IMAP connection for live updates. Dovecot's default `mail_max_userip_connections` is 10, so raise it if users keep many tabs or devices open.

@@ -28,6 +28,7 @@ Run the backend tests, frontend tests and lint before saying a change is done; C
 - Import routing from `"react-router"`, never `react-router-dom`.
 - Don't edit `bun.lock` files unless the dependency change is intentional.
 - Never commit `.env`, `backend/data/`, or `logs/`.
+- **Compose (ez standard)**: `compose.example.yml` is the only committed compose file and stays proxy-neutral: published image, published port, `.env`, one data mount, no Traefik/Caddy/nginx labels, networks or hostnames. Proxy details (HTTPS, client IP setting) go in the README's "Run behind a reverse proxy" section; real deployments live outside the repo.
 - Flag breaking changes to the API, DB schema, sessions or env vars explicitly, and record them in `CHANGELOG.md`.
 
 ## Backend pitfalls
