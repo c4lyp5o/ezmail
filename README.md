@@ -94,6 +94,24 @@ docker run -d -p 5000:5000 \
 
 Mount `/app/backend/data` so sessions, TOTP enrolments and settings survive restarts. Published images: `calypso666/ezmail:<version>` and `:latest`.
 
+### Run with Docker Compose
+
+1. Copy the example compose file and the settings file:
+
+   ```bash
+   cp compose.example.yml compose.yml
+   cp backend/.env.example .env
+   ```
+
+2. Fill in `.env`: at least `IMAP_HOST` and `SMTP_HOST`.
+3. Start it:
+
+   ```bash
+   docker compose up -d
+   ```
+
+You should see ezmail at http://localhost:5000.
+
 ### pm2
 
 ```bash
@@ -101,8 +119,11 @@ bun run build:client
 bun start            # pm2-runtime, NODE_ENV=production, PORT 5000
 ```
 
-### Behind a reverse proxy
+### Run behind a reverse proxy
 
+ezmail works behind any reverse proxy (Traefik, Caddy, nginx, a cloud load balancer) or none. Point the proxy at port 5000 of the container.
+
+- Set `TRUST_PROXY=true`, so sign-in throttling uses each client's address from `X-Forwarded-For` instead of the proxy's.
 - Terminate TLS at the proxy and set `COOKIE_SECURE=true` (implied by `NODE_ENV=production`).
 - `GET /api/v1/mail/events` is a long-lived server-sent events stream. Disable response buffering and allow long read timeouts for it. ezmail sends `X-Accel-Buffering: no`, which covers nginx; other proxies may need their own setting.
 - Each signed-in user with an open tab holds one extra IMAP connection for live updates. Dovecot's default `mail_max_userip_connections` is 10, so raise it if users keep many tabs or devices open.
