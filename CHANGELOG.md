@@ -4,8 +4,11 @@ All notable changes to ezmail are recorded here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-08
+
 ### Changed
 - **Login throttling works behind a proxy with nothing set.** `TRUSTED_PROXIES` (default `private`) names the peers whose `X-Forwarded-For` is read, and the client is the rightmost hop that is not a trusted proxy. It replaces `TRUST_PROXY`, which still works for now (`true` reads as `private`, `false` as `none`). Before, `TRUST_PROXY=true` believed the header from any peer, so a client reaching the port directly could pick its own bucket. A malformed value stops the start, and the effective value is logged at startup.
+- `compose.example.yml` is proxy-neutral: the published `:latest` image on a published port, data in `./<app>-data`, no proxy labels. The README's **Run behind a reverse proxy** section covers the rest.
 
 ## [3.0.2] - 2026-12-06
 
