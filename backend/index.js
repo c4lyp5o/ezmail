@@ -18,6 +18,8 @@ import { MailRoutes } from "./routes/mail.route.js";
 import { ProfileRoutes } from "./routes/profile.route.js";
 import { probeAndRecordLLM } from "./services/llm.service.js";
 import { startFallbackWorker } from "./services/filter-fallback.service.js";
+import { describeTrustedProxies } from "./services/clientIp.js";
+import { applyLegacyTrustProxy } from "./services/rate-limit.service.js";
 
 // Fallback at-rest encryption secret (crypto.service.js) when neither
 // TOTP_ENC_KEY nor JWT_SECRET is set: generated once, persisted in sqlite.
@@ -158,6 +160,9 @@ const startServer = async () => {
 		process.exit(1);
 	}
 	try {
+		const legacyWarning = applyLegacyTrustProxy();
+		if (legacyWarning) logger.warn(`[SERVER] ${legacyWarning}`);
+		logger.info(`[SERVER] ${describeTrustedProxies()}`);
 		await probeAndRecordLLM();
 		// idleTimeout (s): Elysia's default 30 would cut LLM summaries (up to
 		// 40s); SSE heartbeats (20s) keep event streams alive regardless.

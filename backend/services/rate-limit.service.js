@@ -1,6 +1,8 @@
 // In-memory failed-attempt limiter (fixed window per key). Process-local: it
 // resets on restart and is not shared across instances — fine for the single
 // pm2 fork process ezmail runs as (ecosystem.config.js).
+import { clientIp } from "./clientIp.js";
+
 export function createLimiter({ max, windowMs, maxKeys = 10000 }) {
 	const hits = new Map();
 
@@ -80,11 +82,20 @@ export const limitKey = (mailbox) => String(mailbox).toLowerCase().trim();
 // guessing without letting one client lock a mailbox out (see clientKey).
 export const mailboxLimiter = createLimiter({ max: 100, windowMs: 15 * MINUTE });
 
-// Per-client limiter key. Behind a reverse proxy set TRUST_PROXY=true so the
-// address the proxy appended to X-Forwarded-For is used; otherwise every
-// client shares the proxy's address and one person's failures lock everyone.
+// Per-client limiter key. The address follows the ez standard (clientIp.js):
+// X-Forwarded-For is read only from a trusted proxy (TRUSTED_PROXIES, default
+// private), walked from the right, so behind a proxy each client has its own
+// bucket and a direct caller cannot pick one.
 export function clientKey({ request, server }, mailbox) {
-	const forwarded = process.env.TRUST_PROXY === "true" && request.headers.get("x-forwarded-for");
-	const ip = (forwarded ? forwarded.split(",").at(-1).trim() : server?.requestIP?.(request)?.address) || "unknown";
+	const ip = clientIp(request, server) ?? "unknown";
 	return `${ip}|${limitKey(mailbox)}`;
+}
+
+// TRUST_PROXY (true/false) is the old setting: true maps to private, anything
+// else set maps to none. Read until the next minor release. Returns a warning
+// to log, or null.
+export function applyLegacyTrustProxy(env = process.env) {
+	if (env.TRUSTED_PROXIES || env.TRUST_PROXY === undefined || env.TRUST_PROXY === "") return null;
+	env.TRUSTED_PROXIES = env.TRUST_PROXY === "true" ? "private" : "none";
+	return `TRUST_PROXY is replaced by TRUSTED_PROXIES; read as TRUSTED_PROXIES=${env.TRUSTED_PROXIES} for now`;
 }
