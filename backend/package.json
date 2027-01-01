@@ -9,7 +9,6 @@
 		"test": "bun test"
 	},
 	"dependencies": {
-		"@elysiajs/cookie": "^0.8.0",
 		"@elysiajs/openapi": "^1.4.17",
 		"@elysiajs/static": "^1.4.12",
 		"deadslog": "^2.0.0",
