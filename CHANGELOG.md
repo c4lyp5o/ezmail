@@ -4,6 +4,9 @@ All notable changes to ezmail are recorded here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Changed
+- Cookies use Elysia's own support instead of `@elysiajs/cookie`.
+
 ## [3.1.1] - 2027-01-01
 
 ### Changed
