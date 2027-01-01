@@ -1,6 +1,5 @@
 import crypto from "node:crypto";
 import path from "node:path";
-import { cookie } from "@elysiajs/cookie";
 import { openapi } from "@elysiajs/openapi";
 import staticPlugin from "@elysiajs/static";
 import { Elysia, file } from "elysia";
@@ -48,7 +47,6 @@ export const app = new Elysia()
 		return { success: false, message };
 	})
 
-	.use(cookie())
 
 
 	// Security headers for every response (CSP, clickjacking, feature policy).
