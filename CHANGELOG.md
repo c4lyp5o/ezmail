@@ -4,6 +4,9 @@ All notable changes to ezmail are recorded here. The format follows [Keep a Chan
 
 ## [Unreleased]
 
+### Changed
+- Dependencies updated, including nodemailer 11. A draft saved with an unfinished address, such as `bob@`, no longer keeps it.
+
 ## [3.1.0] - 2026-12-08
 
 ### Changed
